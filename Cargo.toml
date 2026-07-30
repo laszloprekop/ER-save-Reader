@@ -86,3 +86,5 @@ serde_json = "1.0.116"
 [profile.release]
 opt-level = "s"
 lto = true
+strip = true      # drop symbol tables from the final binaries
+debug = false     # explicit: no debuginfo (already the release default)

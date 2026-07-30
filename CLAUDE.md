@@ -1,7 +1,9 @@
 ## Commit Protocol
 
-**IMPORTANT**: Never commit automatically. Always use the `/snapshot` command so version
-bumps, changelog, and docs stay consistent.
+**IMPORTANT**: Never commit automatically. Always use the `/snapshot` command so the commit
+message (the single durable note), docs, and — at release time — the version bump and
+CHANGELOG stay consistent. Build identity lives in the window title (git hash + commit date,
+stamped by `build.rs`), so per-commit version bumps are gone.
 
 ## Remembering Command execution fault
 

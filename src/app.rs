@@ -76,7 +76,11 @@ pub fn run() -> Result<(), eframe::Error> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(format!("ER Save Reader {}", env!("CARGO_PKG_VERSION")))
+            .with_title(format!(
+                "ER Save Reader v{} ({})",
+                env!("CARGO_PKG_VERSION"),
+                env!("BUILD_STAMP")
+            ))
             .with_inner_size([WINDOW_WIDTH, WINDOW_HEIGHT])
             .with_icon(app_icon),
         ..Default::default()

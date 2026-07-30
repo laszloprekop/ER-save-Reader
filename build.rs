@@ -20,7 +20,45 @@ fn main() -> io::Result<()> {
     // Generate Rust code from ground_truth_offsets.json
     generate_offsets_from_json()?;
 
+    // Stamp git identity into BUILD_STAMP for the window title.
+    emit_build_stamp();
+
     Ok(())
+}
+
+/// Emit `BUILD_STAMP` = "<short-hash>[*], <yymmdd commit date>" for the window title.
+///
+/// The `*` means the working tree was dirty at build time. We deliberately emit NO
+/// `rerun-if-changed` directives anywhere in this build script, so Cargo falls back to
+/// whole-package change tracking: the script re-runs whenever any source file changes,
+/// which keeps the dirty marker honest across the edit→rebuild loop. The emitted string
+/// only changes when the hash/date/dirty state changes, so `main.rs`/`app.rs` are not
+/// forced to recompile on every build — only when the stamp actually moves.
+///
+/// Always emits a value (falls back to "unknown") so `env!("BUILD_STAMP")` compiles even
+/// when git is unavailable (e.g. building from a source tarball).
+fn emit_build_stamp() {
+    let hash = run_git(&["rev-parse", "--short", "HEAD"]);
+    let date = run_git(&["show", "-s", "--format=%cd", "--date=format:%y%m%d", "HEAD"]);
+    let dirty = run_git(&["status", "--porcelain"])
+        .map(|s| !s.trim().is_empty())
+        .unwrap_or(false);
+
+    let stamp = match (hash, date) {
+        (Some(h), Some(d)) => format!("{}{}, {}", h, if dirty { "*" } else { "" }, d),
+        _ => "unknown".to_string(),
+    };
+    println!("cargo:rustc-env=BUILD_STAMP={}", stamp);
+}
+
+/// Run `git <args>` and return trimmed stdout, or None if git is absent/fails.
+fn run_git(args: &[&str]) -> Option<String> {
+    std::process::Command::new("git")
+        .args(args)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
 }
 
 /// Generate src/generated/ground_truth.rs from ground_truth_offsets.json
@@ -34,8 +72,10 @@ fn generate_offsets_from_json() -> io::Result<()> {
         return Ok(());
     }
 
-    // Tell Cargo to rerun if JSON changes
-    println!("cargo:rerun-if-changed=ground_truth_offsets.json");
+    // NOTE: intentionally no `rerun-if-changed` here — emitting one anywhere in this
+    // script would switch Cargo to explicit-trigger mode and break the live dirty marker
+    // (see emit_build_stamp). Under whole-package tracking this codegen re-runs on any
+    // source change; the conditional write below keeps it from churning the output.
 
     let json_content = fs::read_to_string(&json_path)?;
     let data: serde_json::Value = serde_json::from_str(&json_content)
@@ -291,11 +331,17 @@ fn generate_offsets_from_json() -> io::Result<()> {
     output.push_str("}\n");
 
     // Write the generated file
+    // Only write when the content actually changed, so re-running under whole-package
+    // tracking doesn't bump the file's mtime and force a needless recompile.
     let output_path = out_dir.join("ground_truth.rs");
-    let mut file = fs::File::create(&output_path)?;
-    file.write_all(output.as_bytes())?;
-
-    println!("cargo:warning=Generated {} from ground_truth_offsets.json", output_path.display());
+    let unchanged = fs::read_to_string(&output_path)
+        .map(|existing| existing == output)
+        .unwrap_or(false);
+    if !unchanged {
+        let mut file = fs::File::create(&output_path)?;
+        file.write_all(output.as_bytes())?;
+        println!("cargo:warning=Generated {} from ground_truth_offsets.json", output_path.display());
+    }
 
     Ok(())
 }
