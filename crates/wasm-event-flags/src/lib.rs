@@ -1935,6 +1935,72 @@ pub fn world_state_flag_state(event_flags: &[u8], flag_id: u32) -> i32 {
 }
 
 // ---------------------------------------------------------------------------
+// Six-digit flag reads (100000-599999), on world-state-b's base
+// ---------------------------------------------------------------------------
+//
+// Shop stock, quest rewards, boss rewards and the enemy drops of Ashes of War,
+// Spirit Ashes and paintings live in six-digit flags, allocated in blocks of 1000
+// ids every 10,000 (block 540 = flags 540000-540999; 541000-549999 do not exist).
+// They are not a family of their own: they continue world-state-b's region, a
+// run of 125-byte blocks counted from a block 0 that lies 50 blocks below
+// world-state-b's base (flag 50000 is block 50 at block position 50). Below 100
+// a block sits at its own number; from 100 on, block 10*k sits at position 90+k:
+//
+//     byte = world_state_b_base + (40 + flag_id / 10_000) * 125 + (flag_id % 1000) / 8
+//
+// Evidence (2026-11-28, elden-map `scripts/flag-block-history.ts`, which walks a
+// character's recorded saves back one by one, resolving the origin again at
+// every save):
+//
+// - Before-and-after pairs, one save each, on the Erik character (save slot 7):
+//   540140 (Ash of War: Mighty Shot, dropped in m60_44_33), 540146 (m60_42_39) and
+//   540118 (Sacred Blade, m60_46_39) each turned on in a save made in that drop's
+//   tile; 400190 (Spirit Jellyfish Ashes, a quest reward) in the save that added
+//   item 236000; 150670 (a Smithing Stone [1] bought from the East Limgrave
+//   merchant) in the save that added item 10100, in m60_45_36. The first pair is
+//   pinned by `tests/six_digit_conformance.rs`.
+// - Multi-character agreement: on the eight characters of one save, every set bit
+//   at blocks 130, 140, 290, 510, 530, 540 and 580 is a flag the game files define
+//   (115 of 115 at block 540, from 129 defined of 1000), 71 of 72 at block 400 and
+//   51 of 53 at block 520.
+//
+// Not covered, and read Unknown: 600000-999999 (blocks 600-990 would sit at
+// positions 150-189; some bits are set there but none is tied to an action yet)
+// and 80000-99999. Shop blocks 150-190 hold many set bits the extracted shop flags
+// do not name (150671 turned on with 150670); the layout holds there, the names
+// are what is incomplete.
+
+/// First six-digit flag id this layout covers.
+pub const SIX_DIGIT_FIRST: u32 = 100_000;
+/// One past the last six-digit flag id this layout covers.
+pub const SIX_DIGIT_END: u32 = 600_000;
+
+/// Bytes one block of 1000 flags occupies.
+const FLAG_BLOCK_BYTES: u64 = 125;
+
+/// Block position of world-state-b's base (flag 50000 is block 50).
+const WORLD_STATE_B_BLOCK_POSITION: u64 = 50;
+
+/// Byte offset of a six-digit flag from world-state-b's base, or `None` for an id
+/// outside the covered range or in the nine unallocated blocks after each block.
+pub fn six_digit_rel_byte(flag_id: u32) -> Option<u64> {
+    if !(SIX_DIGIT_FIRST..SIX_DIGIT_END).contains(&flag_id) || flag_id % 10_000 >= 1_000 {
+        return None;
+    }
+    let position = 90 + (flag_id / 10_000) as u64;
+    Some((position - WORLD_STATE_B_BLOCK_POSITION) * FLAG_BLOCK_BYTES + (flag_id % 1_000) as u64 / 8)
+}
+
+/// WASM export: six-digit flag (shop stock, rewards, drops). -1 unresolved,
+/// 0 clear, 1 set.
+#[wasm_bindgen]
+pub fn six_digit_flag_state(event_flags: &[u8], flag_id: u32) -> i32 {
+    ResolvedFlags::from_event_flags(event_flags)
+        .map_or(FlagState::Unknown, |r| r.six_digit(flag_id))
+        .as_i32()
+}
+
+// ---------------------------------------------------------------------------
 // Tile (open-world) flag reads
 // ---------------------------------------------------------------------------
 //
@@ -2104,6 +2170,8 @@ pub const FAMILY_CODE_TILE_WORLD: u32 = 1;
 pub const FAMILY_CODE_TILE_PICKUP: u32 = 2;
 pub const FAMILY_CODE_DUNGEON: u32 = 3;
 pub const FAMILY_CODE_DUNGEON_PICKUP: u32 = 4;
+/// Six-digit flags on world-state-b's base (`six_digit_rel_byte`).
+pub const FAMILY_CODE_SIX_DIGIT: u32 = 5;
 
 /// WASM export: byte+bit position of a flag within the flag region, resolved for
 /// THIS save. `family` is a FAMILY_CODE_*. `valid = false` means the id is out of
@@ -2160,6 +2228,10 @@ pub fn flag_offset_in_ef(event_flags: &[u8], flag_id: u32, family: u32) -> FlagO
                 None => return FlagOffset::invalid(),
             }
         }
+        FAMILY_CODE_SIX_DIGIT => match six_digit_rel_byte(flag_id) {
+            Some(rel) => (rel, 7 - (flag_id % 8) as u8, FAMILY_WORLD_STATE_B),
+            None => return FlagOffset::invalid(),
+        },
         _ => return FlagOffset::invalid(),
     };
 
@@ -2349,6 +2421,17 @@ impl<'a> ResolvedFlags<'a> {
             ((flag_id - 50_000) / 8) as u64,
             7 - (flag_id % 8) as u8,
         )
+    }
+
+    /// Six-digit flags, `[100000, 600000)` in blocks of 1000 every 10,000: shop
+    /// stock, quest and boss rewards, Ash of War, Spirit Ash and painting drops.
+    /// They sit on world-state-b's base (`six_digit_rel_byte`); an id in the
+    /// unallocated blocks between (541000) or past the covered range is Unknown.
+    pub fn six_digit(&self, flag_id: u32) -> FlagState {
+        match six_digit_rel_byte(flag_id) {
+            None => FlagState::Unknown,
+            Some(rel) => self.read(self.world_state, rel, 7 - (flag_id % 8) as u8),
+        }
     }
 
     /// Open-world tile flags: boss kills, world state. NOT pickups.

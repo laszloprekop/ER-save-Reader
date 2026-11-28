@@ -51,7 +51,10 @@ flags, including overworld boss kills), **tile-pickup-row-id** (world pickups tr
 by ItemLotParam row id; same tile layout, separate region), **legacy-dungeon**
 (alloclist-slot layout, including catacombs boss kills), **legacy-dungeon-pickup**
 (dungeon pickups; same layout, separate region). Event flags and pickup tracking are
-separate regions per area type.
+separate regions per area type. The **six-digit** flags (100000-599999: shop stock, quest
+and boss rewards, Ash of War, Spirit Ash and painting drops) are not a family of their own:
+they continue world-state-b's region and read on its base, in 1000-flag blocks every
+10,000 ids (block 540 at block position 144; `six_digit_rel_byte`).
 
 **Record List**:
 A u32-record structure inside the EF region (~28-31k above the grace base) that is NOT

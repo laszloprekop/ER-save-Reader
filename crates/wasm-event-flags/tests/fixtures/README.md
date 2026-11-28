@@ -33,3 +33,25 @@ Key empirical facts these fixtures encode (2026-07-05 investigation):
   flag region +4). Byte-exact per-family bases require flip-pair analysis
   in the re-verification pipeline; the detected offset here is the
   grace-family base only.
+
+## Six-digit fixtures (2026-11-28)
+
+`erik_*_ef160k.bin` are different in kind from the files above: each is the first
+163,840 bytes of the **flag region** (not the slot), so they feed
+`ResolvedFlags::from_event_flags` directly. 163,840 bytes reach past block
+position 149, the last six-digit block (`six_digit_rel_byte` in lib.rs). Used by
+`tests/six_digit_conformance.rs`.
+
+The saves are the Erik character (save slot 7) on 2026-11-28, rebuilt by
+elden-map's `scripts/save-rewind.py` from the live save copy and the slot diffs
+its save server records for every save (`slot_changes.jsonl`, `slot_diffs/`), then
+cut at the flag region `detect_event_flags_offset` finds in the slot:
+
+    python3 scripts/save-rewind.py --slot 7 --save <copy> --newest sd_005035 --count 200 --only sd_004925
+    python3 scripts/save-rewind.py --slot 7 --save <copy> --newest sd_005035 --count 200 --only sd_004926
+
+| Fixture | Save state | Flag region at slot offset | Source sha256[:16] | Fixture sha256[:16] |
+|---|---|---|---|---|
+| erik_before_sd004925 | after sd_004924, 17:20:19 UTC | 76,852 | 0ae180b00144957b | 303280c5a5818d42 |
+| erik_after_sd004925 | after sd_004925, 17:21:41 UTC (the Mighty Shot drop picked up) | 76,852 | 64d4df10d3e3058d | d057d47212fe2fcd |
+| erik_after_sd005035 | after sd_005035, 19:31:57 UTC (the live save copy itself) | 77,547 | e9c93ee55e099062 | 9cb270bc77f4d40c |

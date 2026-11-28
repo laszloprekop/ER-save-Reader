@@ -1,11 +1,32 @@
 # Project Backlog
 
-**Last updated**: 2026-07-23
+**Last updated**: 2026-11-28
 
 > **Epistemic header** (audited 2026-07-20 · BACKLOG step 6)
 > **Status: LIVING RECORD — the working plan and open questions.** Holds the knowledge-base migration plan (steps 1-6) and the reasoning behind open/closed questions; entries are dated and later ones supersede earlier ones (many carry inline CORRECTED / SETTLED / tombstone notes). Canonical facts live in `CONTEXT.md` + the claims store; this is where the *reasoning and next steps* live. Newest work is dated 2026-07-22, matching the stamp above.
 
 ---
+
+## Six-digit flags on the resolver (2026-11-28): crate DONE, reader app OPEN
+
+The crate reads 100000-599999 now (`ResolvedFlags::six_digit`, export
+`six_digit_flag_state`, `FAMILY_CODE_SIX_DIGIT` = 5): block 10*k of 1000 flags at block
+position 90+k of world-state-b's region, on its base. Evidence and range are in lib.rs above
+`six_digit_rel_byte`; `tests/six_digit_conformance.rs` pins it on real bytes (the Erik
+character, slot 7, before and after the save that picked up the Mighty Shot drop 540140).
+Found from elden-map, where Ash of War drops and boss drops never showed as done because no
+family covered them.
+
+Open:
+- **The reader app still reads six-digit ids from the frozen store**:
+  `src/db/pickup_flags.rs` `calculate_midrange_flag_offset` uses `VERIFIED_MIDRANGE_BASES`
+  (fixed offsets such as 510000 at 63,750), so it and the crate can disagree on the same flag.
+  A cutover moves that path to `ResolvedFlags::six_digit` (CONTEXT.md, Cutover).
+- 600000-999999 (block positions 150-189) read Unknown: bits are set there (710590 and 710780
+  turned on for Erik, the second in Roundtable Hold), but no flip is tied to a known action.
+- The evidence behind it is out of repo and uncataloged: elden-map's capture timeline,
+  slot 7 diffs `sd_004841`.. (2026-11-28). No claim for the layout exists in the claims store;
+  `knowledge run` would have to learn it.
 
 ## Priority 0c: New timeline evidence has arrived uncataloged (found 2026-07-22) — DONE 2026-07-22
 
