@@ -148,6 +148,7 @@ const APPROVED_EXPORTS: &[(&str, &str)] = &[
     ("dungeon_flag_state", "takes event_flags"),
     ("dungeon_pickup_state", "takes event_flags"),
     ("six_digit_flag_state", "takes event_flags; reads on world-state-b's resolved base"),
+    ("low_flag_state", "takes event_flags; reads on world-state-b's resolved base"),
     // --- Caller supplies the base; the crate invents nothing ---------------------------
     (
         "calculate_tile_pickup_offset_calibrated",

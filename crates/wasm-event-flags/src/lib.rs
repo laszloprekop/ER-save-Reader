@@ -1935,6 +1935,53 @@ pub fn world_state_flag_state(event_flags: &[u8], flag_id: u32) -> i32 {
 }
 
 // ---------------------------------------------------------------------------
+// Low flags (0-9999), on world-state-b's base
+// ---------------------------------------------------------------------------
+//
+// The game's blocks 0-9 (flags 0-9999: Great Rune and Remembrance lots, boss
+// milestones, cutscene and system flags) sit at block positions 50-59, the
+// bytes `world_state` reads for ids 50000-59999. The game has no blocks 10-59:
+// no item lot, shop row, event script or map table names an id in 20000-59999,
+// and the event scripts name 0-9999 about 6,300 times and 10000-19999 once.
+//
+//     byte = world_state_b_base + flag_id / 8
+//
+// Evidence (2026-11-29, elden-map `docs/EVENT-FLAG-IDENTIFICATION.md`):
+//
+// - Multi-character agreement on the eight characters of one save: the lot
+//   flags of Godrick's Great Rune (191), Radahn's Great Rune (172) and Rennala's
+//   Remembrance and Great Rune of the Unborn (197) read set exactly on the
+//   characters holding those items (191: Confessor, Bee; 172: Confessor; 197:
+//   Bee) and clear on Ender, Erik, Wretch and V1, who hold none. Pinned by
+//   `tests/low_flags_conformance.rs`.
+// - The block order in ER-Save-Editor's `event_flags.rs` (blocks 0-9 at its
+//   positions 0-9, block 60 at 10, block 580 at 98): its offsets equal this
+//   crate's for 1,141 of the 1,148 flags both read (the 7 others are tile flags
+//   with localId 2000-2999, open), when counted from world-state-b's base.
+//
+// Before this, block 0 was taken to lie at the origin, 50 blocks below the base;
+// no bit is set there on any character.
+
+/// One past the last low flag id.
+pub const LOW_END: u32 = 10_000;
+
+/// Byte offset of a low flag (0-9999) from world-state-b's base, or `None`.
+pub fn low_rel_byte(flag_id: u32) -> Option<u64> {
+    if flag_id >= LOW_END {
+        return None;
+    }
+    Some(flag_id as u64 / 8)
+}
+
+/// WASM export: low flag (0-9999). -1 unresolved, 0 clear, 1 set.
+#[wasm_bindgen]
+pub fn low_flag_state(event_flags: &[u8], flag_id: u32) -> i32 {
+    ResolvedFlags::from_event_flags(event_flags)
+        .map_or(FlagState::Unknown, |r| r.low(flag_id))
+        .as_i32()
+}
+
+// ---------------------------------------------------------------------------
 // Six-digit flag reads (100000-599999), on world-state-b's base
 // ---------------------------------------------------------------------------
 //
@@ -1942,9 +1989,11 @@ pub fn world_state_flag_state(event_flags: &[u8], flag_id: u32) -> i32 {
 // Spirit Ashes and paintings live in six-digit flags, allocated in blocks of 1000
 // ids every 10,000 (block 540 = flags 540000-540999; 541000-549999 do not exist).
 // They are not a family of their own: they continue world-state-b's region, a
-// run of 125-byte blocks counted from a block 0 that lies 50 blocks below
-// world-state-b's base (flag 50000 is block 50 at block position 50). Below 100
-// a block sits at its own number; from 100 on, block 10*k sits at position 90+k:
+// run of 125-byte block positions counted from 50 positions below world-state-b's
+// base (world-state-b's base is position 50). From 60 to 99 a block sits at its
+// own number; from 100 on, block 10*k sits at position 90+k. Positions 50-59 hold
+// the game's blocks 0-9 (flags 0-9999, `low_rel_byte` below), so the ids
+// 50000-59999 that `world_state` accepts name no game flag:
 //
 //     byte = world_state_b_base + (40 + flag_id / 10_000) * 125 + (flag_id % 1000) / 8
 //
@@ -2172,6 +2221,8 @@ pub const FAMILY_CODE_DUNGEON: u32 = 3;
 pub const FAMILY_CODE_DUNGEON_PICKUP: u32 = 4;
 /// Six-digit flags on world-state-b's base (`six_digit_rel_byte`).
 pub const FAMILY_CODE_SIX_DIGIT: u32 = 5;
+/// Low flags 0-9999 on world-state-b's base (`low_rel_byte`).
+pub const FAMILY_CODE_LOW: u32 = 6;
 
 /// WASM export: byte+bit position of a flag within the flag region, resolved for
 /// THIS save. `family` is a FAMILY_CODE_*. `valid = false` means the id is out of
@@ -2229,6 +2280,10 @@ pub fn flag_offset_in_ef(event_flags: &[u8], flag_id: u32, family: u32) -> FlagO
             }
         }
         FAMILY_CODE_SIX_DIGIT => match six_digit_rel_byte(flag_id) {
+            Some(rel) => (rel, 7 - (flag_id % 8) as u8, FAMILY_WORLD_STATE_B),
+            None => return FlagOffset::invalid(),
+        },
+        FAMILY_CODE_LOW => match low_rel_byte(flag_id) {
             Some(rel) => (rel, 7 - (flag_id % 8) as u8, FAMILY_WORLD_STATE_B),
             None => return FlagOffset::invalid(),
         },
@@ -2429,6 +2484,15 @@ impl<'a> ResolvedFlags<'a> {
     /// unallocated blocks between (541000) or past the covered range is Unknown.
     pub fn six_digit(&self, flag_id: u32) -> FlagState {
         match six_digit_rel_byte(flag_id) {
+            None => FlagState::Unknown,
+            Some(rel) => self.read(self.world_state, rel, 7 - (flag_id % 8) as u8),
+        }
+    }
+
+    /// Low flags, `[0, 10000)`: the game's blocks 0-9, at block positions 50-59
+    /// on world-state-b's base (`low_rel_byte`).
+    pub fn low(&self, flag_id: u32) -> FlagState {
+        match low_rel_byte(flag_id) {
             None => FlagState::Unknown,
             Some(rel) => self.read(self.world_state, rel, 7 - (flag_id % 8) as u8),
         }

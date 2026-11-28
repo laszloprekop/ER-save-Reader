@@ -55,3 +55,17 @@ cut at the flag region `detect_event_flags_offset` finds in the slot:
 | erik_before_sd004925 | after sd_004924, 17:20:19 UTC | 76,852 | 0ae180b00144957b | 303280c5a5818d42 |
 | erik_after_sd004925 | after sd_004925, 17:21:41 UTC (the Mighty Shot drop picked up) | 76,852 | 64d4df10d3e3058d | d057d47212fe2fcd |
 | erik_after_sd005035 | after sd_005035, 19:31:57 UTC (the live save copy itself) | 77,547 | e9c93ee55e099062 | 9cb270bc77f4d40c |
+
+## Low-flag fixtures (2026-11-29)
+
+`confessor_lvl98_2157z_ef160k.bin` and `bee_lvl112_2157z_ef160k.bin` are of the same kind as the Erik files: the first
+163,840 bytes of the flag region, cut at the offset `detect_event_flags_offset` finds in the slot (elden-map
+`scripts/flag-evidence/lib.ts`, `loadSlot`). Source: the save of 2026-11-28 21:57:43 UTC, frozen by elden-map as
+`~/.cache/elden-map/derived/flag-evidence/inputs/ER0000-2026-11-28T2157Z.sl2`. Used by
+`tests/low_flags_conformance.rs`: Confessor holds Godrick's and Radahn's Great Runes, Bee holds Godrick's Great Rune,
+Rennala's Remembrance and the Great Rune of the Unborn, and their lot flags (191, 172, 197) must read set exactly there.
+
+| Fixture | Character | Flag region at slot offset | World-state-b base in the region | Source sha256[:16] | Fixture sha256[:16] |
+|---|---|---|---|---|---|
+| confessor_lvl98_2157z | Confessor, slot 0, level 98 | 82,157 | 146,702 | 5621341218e91a62 | d1084a78f5f8d851 |
+| bee_lvl112_2157z | Bee, slot 5, level 112 | 82,127 | 146,818 | 5621341218e91a62 | 61f79d2d20af555c |
