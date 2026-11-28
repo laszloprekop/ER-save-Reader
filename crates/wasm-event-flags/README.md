@@ -25,6 +25,22 @@ cargo build -p wasm-event-flags
 wasm-pack build --target web --out-dir ../../../elden-map/wasm-event-flags
 ```
 
+If wasm-pack stops at `wasm-opt` with "Bulk memory operations require bulk memory" (2026-11-28: its
+bundled wasm-opt 117 is older than rustc 1.92, which emits bulk-memory instructions), the unoptimised
+`.wasm` and its bindings are already written. Optimise it by hand and keep the bindings from the same
+build:
+
+```bash
+~/Library/Caches/.wasm-pack/wasm-opt-*/bin/wasm-opt <out-dir>/wasm_event_flags_bg.wasm -O \
+  --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
+  --enable-mutable-globals --enable-reference-types --enable-multivalue \
+  -o <out-dir>/wasm_event_flags_bg.wasm
+```
+
+elden-map keeps one hand edit in `wasm_event_flags.d.ts` ("ADR SAVE-0008", its repo-prefixed ADR
+ids); building into a scratch folder and copying the four `wasm_event_flags*` files keeps it and
+elden-map's own `.gitignore`, `README.md` and `package.json` in that folder.
+
 ## API
 
 ### Rust (Native)
